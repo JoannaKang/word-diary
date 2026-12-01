@@ -1,0 +1,61 @@
+# 푸시하면 사용자 Google 계정의 Apps Script 웹앱에 반영한다 (결정 015, docs/DEPLOY.md).
+# 비밀(CLASPRC_JSON·SCRIPT_ID, 웹앱 주소용 DEPLOYMENT_ID)이 저장소 Secrets에만 있고, 로그에 값을 찍지 않는다. 포크의 PR에는 Secrets가 전달되지 않는다.
+name: Deploy
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_SECRETS: ${{ secrets.CLASPRC_JSON != '' && secrets.SCRIPT_ID != '' }}
+      HAS_DEPLOYMENT: ${{ secrets.DEPLOYMENT_ID != '' }}
+    steps:
+      - name: 설정 확인
+        if: env.HAS_SECRETS != 'true'
+        run: echo "::notice::배포 비밀이 아직 없어 건너뜁니다. docs/DEPLOY.md를 따라 등록하세요."
+      - uses: actions/checkout@v4
+        if: env.HAS_SECRETS == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_SECRETS == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+      - if: env.HAS_SECRETS == 'true'
+        run: npm ci
+      - name: 검증과 빌드
+        if: env.HAS_SECRETS == 'true'
+        run: npm run check
+      - name: clasp 인증 파일 쓰기
+        if: env.HAS_SECRETS == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"dist"}' "$SCRIPT_ID" > .clasp.json
+      - name: Apps Script에 올리기
+        if: env.HAS_SECRETS == 'true'
+        run: npx clasp push --force
+      - name: 웹앱 주소에 반영
+        if: env.HAS_SECRETS == 'true' && env.HAS_DEPLOYMENT == 'true'
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: npx clasp update-deployment "$DEPLOYMENT_ID" --description "${GITHUB_SHA::7}" > /dev/null
+      - name: 웹앱 주소가 아직 없음
+        if: env.HAS_SECRETS == 'true' && env.HAS_DEPLOYMENT != 'true'
+        run: echo "::notice::코드는 올렸어요. DEPLOYMENT_ID를 등록하면 웹앱 주소에도 반영됩니다 (docs/DEPLOY.md 4단계)."
+      - name: 인증 파일 지우기
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" .clasp.json
