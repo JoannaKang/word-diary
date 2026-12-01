@@ -11,17 +11,24 @@
 - 컨테이너 안의 개발 서버는 사용자가 볼 수 없습니다. 「화면 확인」은 곧 **배포 후**라는 뜻이고,
   그 전에 이쪽에서 할 수 있는 확인은 스크린샷(아래 「화면 분기」)입니다.
 - 배포 대상은 **사용자 Google 계정의 Apps Script 웹앱**입니다(결정 001). 이 컨테이너에는
-  사용자 Google 인증이 없으므로 `clasp push`를 직접 할 수 없습니다 — 배포 경로는 `HANDOVER.md`를 따릅니다.
+  사용자 Google 인증이 없으므로 `clasp push`를 직접 하지 않습니다. **푸시하면 GitHub Actions
+  (`.github/workflows/deploy.yml`)가 배포합니다**(결정 015). 처음 설정은 `docs/DEPLOY.md`.
 
 ## 스택
 
-Google Apps Script(V8) + Google Sheets/Drive · TypeScript · Vitest. 화면 빌드 방식은 M0에서
-정합니다(`docs/BACKLOG.md`). 정해지면 이 절과 아래 명령어 표를 갱신하세요.
+Google Apps Script(V8) + Google Sheets/Drive · TypeScript · Vite(단일 HTML) · esbuild · Vitest · clasp (결정 014).
+
+| 경로 | 무엇 |
+|---|---|
+| `src/shared/` | 서버·화면이 함께 쓰는 순수 로직(시트 스키마 등) — 테스트의 중심 |
+| `src/server/` | Apps Script 쪽. 전역(`SpreadsheetApp` 등)은 여기서만 부른다 → `dist/Code.js` |
+| `src/client/` | 화면. `vite-plugin-singlefile`로 `dist/index.html` 한 장 |
+| `scripts/build-server.mjs` | 서버 번들 + **`google.script.run`이 부를 함수 목록(`ENTRY_POINTS`)** — 새 서버 함수는 여기 등록 |
 
 | 명령 | 용도 |
 |---|---|
-| `npm run check` | typecheck + lint + test 한 번에 — **커밋 전 기본 게이트** (M0에서 생성) |
-| `npm run shot` | 모의 `google.script.run`으로 화면 스크린샷 (M0에서 생성) |
+| `npm run check` | typecheck + test + build 한 번에 — **커밋 전 기본 게이트** |
+| `npm run shot` | 가짜 `google.script.run`으로 화면 분기마다 402×874 스크린샷 → `screenshots/` |
 
 ## 데이터 원칙 — 이 프로젝트의 존재 이유
 

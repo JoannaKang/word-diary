@@ -122,3 +122,27 @@ ux는 한 기록에 줄을 바꿔 적는 쪽(저장 한 번)을 추천했지만,
 
 빠른 기록 30초를 지키려고 카테고리를 선택 사항으로 했다. 시트의 `category` 빈칸을 허용하고, 저녁에 채운다.
 
+---
+
+## 014. 스택: TypeScript + Vite 단일 HTML + esbuild 서버 번들
+**날짜** 2026-12-01 · **상태** 확정
+
+Apps Script HtmlService는 HTML 파일 하나를 받으므로 화면은 Vite로 빌드해 CSS·JS를 인라인한다. 서버 코드는
+esbuild로 한 파일(`Code.js`)로 묶고, 웹앱·`google.script.run`이 부를 함수만 최상위 `function`으로 꺼낸다.
+로직은 `src/shared/`의 순수 함수로 두어 Vitest로 검증하고, Apps Script 전역은 `src/server/`에만 둔다.
+화면 분기는 가짜 `google.script.run`을 넣은 Playwright 스크린샷으로 본다. 화면 프레임워크는 아직 쓰지 않는다
+— 화면이 커지면 그때 정한다. lint는 아직 없다(필요해지면 추가).
+
+---
+
+## 015. 배포는 GitHub Actions가 clasp로 한다
+**날짜** 2026-12-01 · **상태** 확정
+
+사용자가 고른 A안. 사용자가 한 번 `clasp login`(폰에서는 Google Cloud Shell)으로 만든 인증 파일과 스크립트 ID,
+배포 ID를 저장소 Secrets에 두고, 푸시하면 `deploy.yml`이 `clasp push` → 같은 배포 ID 갱신을 한다. 웹앱 주소가
+바뀌지 않아 폰 홈 화면 바로가기를 그대로 쓴다. 웹앱은 `access: MYSELF`.
+
+**대가** 인증 파일은 사용자 Drive에 접근할 수 있는 열쇠다. Secrets에만 두고, 로그에 찍지 않고, 작업 끝에 지우며,
+`push`·수동 실행에서만 돈다(포크 PR에는 Secrets가 가지 않는다). 새었다고 의심되면 Google 계정 권한에서 해제한다
+(`docs/DEPLOY.md`).
+
